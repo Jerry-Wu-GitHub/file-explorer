@@ -2,10 +2,10 @@
  * 分片并发上传工作池。
  *
  * 按固定并发度上传会话中缺失的分片，并维护本次分片上传任务的耐心值：
- * 分片成功时耐心值增加，失败时减少并重新排队；耐心值为负时暂停派发
- * 新分片，等待在途分片成功回补。若所有请求结束且耐心值仍为负，则本次
- * 分片上传任务失败。暂停或终止时由任务中止活跃请求，尚未成功返回的
- * 分片会在恢复后重新上传。
+ * 分片成功时耐心值增加；失败时减少并将该分片重新放到队首优先重传。耐心值
+ * 为负时暂停派发新分片，等待在途分片成功回补。若所有请求结束且耐心值仍为
+ * 负，则本次分片上传任务失败。暂停或终止时由任务中止活跃请求，尚未成功返回
+ * 的分片会在恢复后重新上传。
  */
 
 import { uploadChunk } from "../api/uploads.js";
@@ -118,7 +118,7 @@ export class ChunkUploadPool {
         }
         this.lastChunkError = error;
         this.patience.decrease(1);
-        this.queue.push(chunkNumber);
+        this.queue.unshift(chunkNumber);
         if (this.patience.isNegative) {
           this.paused = true;
         }
