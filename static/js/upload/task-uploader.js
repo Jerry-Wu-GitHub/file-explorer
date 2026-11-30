@@ -108,7 +108,8 @@ async function uploadSmallEntry(task, entry) {
  *
  * @param {Object} task 上传任务。
  * @param {{file: File, relativePath: string}} entry 条目。
- * @returns {Promise<{metadata: Object, patience: number}>} 上传后的元数据与剩余耐心值。
+ * @returns {Promise<{metadata: Object, patience: number, initialPatience: number}>}
+ *     上传后的元数据、剩余耐心值与初始耐心值。
  */
 async function uploadChunkedEntry(task, entry) {
   const targetPath = joinVirtualPath(
@@ -139,14 +140,15 @@ async function uploadChunkedEntry(task, entry) {
   const uploadId = task.session.uploadId;
   const metadata = await completeUpload(uploadId);
   task.session = null;
-  return { metadata, patience };
+  return { metadata, patience, initialPatience: pool.initialPatience };
 }
 
 /**
  * 上传当前索引对应的单个文件。
  *
  * @param {Object} task 上传任务。
- * @returns {Promise<number|null>} 分片上传返回剩余耐心值，小文件返回 `null`。
+ * @returns {Promise<{patience: number, initialPatience: number}|null>}
+ *     分片上传返回耐心值信息，小文件返回 `null`。
  */
 export async function uploadCurrentEntry(task) {
   const entry = task.getCurrentEntry();
@@ -158,7 +160,10 @@ export async function uploadCurrentEntry(task) {
   try {
     if (entry.file.size >= CHUNKED_UPLOAD_THRESHOLD) {
       const result = await uploadChunkedEntry(task, entry);
-      return result.patience;
+      return {
+        patience: result.patience,
+        initialPatience: result.initialPatience,
+      };
     }
     await uploadSmallEntry(task, entry);
     return null;

@@ -38,6 +38,7 @@ export class ChunkUploadPool {
       Config.get("initialPatience"),
       Config.get("maxPatience")
     );
+    this.initialPatience = this.patience.remaining;
     this.inFlight = 0;
     this.paused = false;
     this.failed = false;

@@ -47,16 +47,26 @@ function failUploadTask(task, error) {
 /**
  * 记录当前条目上传成功：批量任务据此回补耐心值。
  *
- * 小文件成功时加 1；分片上传成功时加上该分片任务的剩余耐心值。
+ * 小文件成功时加 1；分片上传成功时加上
+ * `max(0, 该分片任务的剩余耐心值 - 初始耐心值)`。
  *
  * @param {Object} task 上传任务。
- * @param {number|null} chunkPatience 分片任务的剩余耐心值；小文件为 `null`。
+ * @param {{patience: number, initialPatience: number}|null} chunkResult
+ *     分片任务的耐心值信息；小文件为 `null`。
  */
-function registerEntrySuccess(task, chunkPatience) {
+function registerEntrySuccess(task, chunkResult) {
   if (task.kind !== TASK_KIND.BATCH || !task.patience) {
     return;
   }
-  task.patience.increase(chunkPatience === null ? 1 : chunkPatience);
+  if (chunkResult === null || chunkResult === undefined) {
+    task.patience.increase(1);
+    return;
+  }
+  const reward = Math.max(
+    0,
+    chunkResult.patience - chunkResult.initialPatience
+  );
+  task.patience.increase(reward);
 }
 
 /**
@@ -117,8 +127,8 @@ export async function startUploadTask(task) {
         return;
       }
       try {
-        const chunkPatience = await uploadCurrentEntry(task);
-        registerEntrySuccess(task, chunkPatience);
+        const chunkResult = await uploadCurrentEntry(task);
+        registerEntrySuccess(task, chunkResult);
         finishCurrentEntry(task);
       } catch (error) {
         if (error instanceof UploadHaltedError || isAbortError(error)) {
