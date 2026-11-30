@@ -31,6 +31,7 @@ let callbacks = {
   onDelete: () => {},
   onSort: () => {},
   onViewModeChange: () => {},
+  onShowHiddenChange: () => {},
 };
 
 /** 是否已初始化。 */

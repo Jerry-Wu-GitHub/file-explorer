@@ -292,6 +292,9 @@ function initializeUserInterface() {
     onViewModeChange(viewMode) {
       setViewMode(viewMode);
     },
+    onShowHiddenChange() {
+      reloadCurrentContext();
+    },
   });
 
   initializePathBar({
