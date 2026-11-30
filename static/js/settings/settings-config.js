@@ -10,6 +10,8 @@ import {
   DEFAULT_ACCENT_COLOR,
   DEFAULT_CHUNK_CONCURRENCY,
   DEFAULT_CHUNK_SIZE,
+  DEFAULT_INITIAL_PATIENCE,
+  DEFAULT_MAX_PATIENCE,
   DEFAULT_PAGE_SIZE,
   DEFAULT_SHOW_HIDDEN,
   DEFAULT_SORT,
@@ -18,11 +20,15 @@ import {
   MAX_CHUNK_CONCURRENCY,
   MAX_CHUNK_SIZE,
   MAX_PAGE_SIZE,
+  MAX_PATIENCE,
   MIN_CHUNK_CONCURRENCY,
   MIN_CHUNK_SIZE,
+  MIN_PATIENCE,
   STORAGE_KEY_ACCENT_COLOR,
   STORAGE_KEY_CHUNK_CONCURRENCY,
   STORAGE_KEY_CHUNK_SIZE,
+  STORAGE_KEY_INITIAL_PATIENCE,
+  STORAGE_KEY_MAX_PATIENCE,
   STORAGE_KEY_PAGE_SIZE,
   STORAGE_KEY_SHOW_HIDDEN,
   STORAGE_KEY_SORT,
@@ -152,6 +158,36 @@ function normalizeChunkSize(value) {
   );
 }
 
+/**
+ * 将初始耐心值规范化为非负整数。
+ *
+ * @param {*} value 原始值。
+ * @returns {number} 初始耐心值。
+ */
+function normalizeInitialPatience(value) {
+  return normalizeNumber(
+    value,
+    MIN_PATIENCE,
+    MAX_PATIENCE,
+    DEFAULT_INITIAL_PATIENCE
+  );
+}
+
+/**
+ * 将耐心值上限规范化为非负整数。
+ *
+ * @param {*} value 原始值。
+ * @returns {number} 耐心值上限。
+ */
+function normalizeMaxPatience(value) {
+  return normalizeNumber(
+    value,
+    MIN_PATIENCE,
+    MAX_PATIENCE,
+    DEFAULT_MAX_PATIENCE
+  );
+}
+
 /** 每个设置的存储键、默认值与规范化函数。 */
 const SETTING_DEFINITIONS = {
   theme: {
@@ -193,6 +229,16 @@ const SETTING_DEFINITIONS = {
     storageKey: STORAGE_KEY_CHUNK_SIZE,
     defaultValue: DEFAULT_CHUNK_SIZE,
     normalize: normalizeChunkSize,
+  },
+  initialPatience: {
+    storageKey: STORAGE_KEY_INITIAL_PATIENCE,
+    defaultValue: DEFAULT_INITIAL_PATIENCE,
+    normalize: normalizeInitialPatience,
+  },
+  maxPatience: {
+    storageKey: STORAGE_KEY_MAX_PATIENCE,
+    defaultValue: DEFAULT_MAX_PATIENCE,
+    normalize: normalizeMaxPatience,
   },
 };
 

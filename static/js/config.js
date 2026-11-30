@@ -104,6 +104,24 @@ export const MAX_CHUNK_CONCURRENCY = 8;
 /** 分片上传并发可选项。 */
 export const CHUNK_CONCURRENCY_OPTIONS = [1, 2, 3, 4, 5, 6, 8];
 
+/** 本地存储键：初始耐心值。 */
+export const STORAGE_KEY_INITIAL_PATIENCE = "fe.initialPatience";
+
+/** 本地存储键：耐心值上限。 */
+export const STORAGE_KEY_MAX_PATIENCE = "fe.maxPatience";
+
+/** 默认初始耐心值。 */
+export const DEFAULT_INITIAL_PATIENCE = 3;
+
+/** 默认耐心值上限。 */
+export const DEFAULT_MAX_PATIENCE = 10;
+
+/** 耐心值允许的最小值。 */
+export const MIN_PATIENCE = 0;
+
+/** 耐心值允许的最大值。 */
+export const MAX_PATIENCE = 100;
+
 /** 分片大小可选项（单位：MiB），均落在后端允许范围内。 */
 export const CHUNK_SIZE_MIB_OPTIONS = [1, 2, 4, 8, 16, 32, 64, 128, 256];
 

@@ -45,24 +45,43 @@ function failUploadTask(task, error) {
 }
 
 /**
- * 批量任务中单个文件失败后，跳过该文件继续后续上传。
+ * 记录当前条目上传成功：批量任务据此回补耐心值。
+ *
+ * 小文件成功时加 1；分片上传成功时加上该分片任务的剩余耐心值。
+ *
+ * @param {Object} task 上传任务。
+ * @param {number|null} chunkPatience 分片任务的剩余耐心值；小文件为 `null`。
+ */
+function registerEntrySuccess(task, chunkPatience) {
+  if (task.kind !== TASK_KIND.BATCH || !task.patience) {
+    return;
+  }
+  task.patience.increase(chunkPatience === null ? 1 : chunkPatience);
+}
+
+/**
+ * 处理单个条目上传失败：批量任务按耐心值决定是否重传当前条目。
+ *
+ * 减后耐心值非负则重传当前条目（不推进索引）；为负则放弃并让批量任务失败。
+ * 单文件任务不在此重传（分片任务的重传由分片工作池负责）。
  *
  * @param {Object} task 上传任务。
  * @param {*} error 错误对象。
+ * @returns {boolean} 是否应重传当前条目。
  */
-function skipFailedEntry(task, error) {
-  const entry = task.getCurrentEntry();
-  task.failedFiles += 1;
-  task.failedBytes += entry ? entry.file.size : 0;
+function shouldRetryEntry(task, error) {
   task.error = error;
-  task.currentIndex += 1;
-  task.currentBaseBytes = 0;
+  if (task.kind !== TASK_KIND.BATCH || !task.patience) {
+    return false;
+  }
+  task.patience.decrease(1);
+  if (task.patience.isNegative) {
+    return false;
+  }
   task.inFlightBytes.clear();
-  task.overwriteCurrentFile = false;
-  task.currentPhase = "";
   task.speedTracker.resetProgress(task.getUploadedBytes());
-  cancelTaskSession(task);
   task.notify();
+  return true;
 }
 
 /**
@@ -98,14 +117,14 @@ export async function startUploadTask(task) {
         return;
       }
       try {
-        await uploadCurrentEntry(task);
+        const chunkPatience = await uploadCurrentEntry(task);
+        registerEntrySuccess(task, chunkPatience);
         finishCurrentEntry(task);
       } catch (error) {
         if (error instanceof UploadHaltedError || isAbortError(error)) {
           throw error;
         }
-        skipFailedEntry(task, error);
-        if (task.kind !== TASK_KIND.BATCH) {
+        if (!shouldRetryEntry(task, error)) {
           throw error;
         }
       }

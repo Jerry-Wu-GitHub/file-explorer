@@ -6,7 +6,9 @@
  * 器等运行时状态，供调度器与面板读取。
  */
 
+import { Config } from "../settings/settings-config.js";
 import { getFilename } from "./path-helpers.js";
+import { Patience } from "./patience.js";
 import { SpeedTracker } from "./speed-tracker.js";
 import { TASK_STATUS, TASK_KIND } from "./upload-status.js";
 
@@ -52,6 +54,15 @@ export class UploadTask {
     this.resumePending = false;
     this.session = null;
 
+    /** @type {Patience|null} 批量任务的耐心值；单文件任务为 `null`。 */
+    this.patience =
+      options.kind === TASK_KIND.BATCH
+        ? new Patience(
+            Config.get("initialPatience"),
+            Config.get("maxPatience")
+          )
+        : null;
+
     /** @type {Map<number|string, number>} 正在传输的字节数。 */
     this.inFlightBytes = new Map();
     /** @type {Set<AbortController>} 当前活跃请求的中止控制器。 */
@@ -74,6 +85,15 @@ export class UploadTask {
    */
   getCurrentEntry() {
     return this.entries[this.currentIndex] || null;
+  }
+
+  /**
+   * 剩余耐心值；单文件任务没有批量耐心值。
+   *
+   * @returns {number|null} 剩余耐心值或 `null`。
+   */
+  getRemainingPatience() {
+    return this.patience ? this.patience.remaining : null;
   }
 
   /**

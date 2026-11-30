@@ -108,7 +108,7 @@ async function uploadSmallEntry(task, entry) {
  *
  * @param {Object} task 上传任务。
  * @param {{file: File, relativePath: string}} entry 条目。
- * @returns {Promise<Object>} 上传后的元数据。
+ * @returns {Promise<{metadata: Object, patience: number}>} 上传后的元数据与剩余耐心值。
  */
 async function uploadChunkedEntry(task, entry) {
   const targetPath = joinVirtualPath(
@@ -133,34 +133,35 @@ async function uploadChunkedEntry(task, entry) {
   }
 
   const pool = new ChunkUploadPool(task, entry, task.session);
-  await pool.run();
+  const patience = await pool.run();
   task.currentBaseBytes = entry.file.size;
   task.inFlightBytes.clear();
   const uploadId = task.session.uploadId;
   const metadata = await completeUpload(uploadId);
   task.session = null;
-  return metadata;
+  return { metadata, patience };
 }
 
 /**
  * 上传当前索引对应的单个文件。
  *
  * @param {Object} task 上传任务。
- * @returns {Promise<void>} 无返回值。
+ * @returns {Promise<number|null>} 分片上传返回剩余耐心值，小文件返回 `null`。
  */
 export async function uploadCurrentEntry(task) {
   const entry = task.getCurrentEntry();
   if (!entry) {
-    return;
+    return null;
   }
   task.currentPhase = `正在上传：${entry.relativePath}`;
   task.notify();
   try {
     if (entry.file.size >= CHUNKED_UPLOAD_THRESHOLD) {
-      await uploadChunkedEntry(task, entry);
-    } else {
-      await uploadSmallEntry(task, entry);
+      const result = await uploadChunkedEntry(task, entry);
+      return result.patience;
     }
+    await uploadSmallEntry(task, entry);
+    return null;
   } catch (error) {
     if (isAbortError(error)) {
       task.inFlightBytes.clear();

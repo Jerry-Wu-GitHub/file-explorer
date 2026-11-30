@@ -1,13 +1,21 @@
 /**
  * 分片并发上传工作池。
  *
- * 按固定并发度上传会话中缺失的分片。暂停或终止时由任务中止活跃请求，
- * 尚未成功返回的分片会在恢复后重新上传。
+ * 按固定并发度上传会话中缺失的分片，并维护本次分片上传任务的耐心值：
+ * 分片成功时耐心值增加，失败时减少并重新排队；耐心值为负时暂停派发
+ * 新分片，等待在途分片成功回补。若所有请求结束且耐心值仍为负，则本次
+ * 分片上传任务失败。暂停或终止时由任务中止活跃请求，尚未成功返回的
+ * 分片会在恢复后重新上传。
  */
 
 import { uploadChunk } from "../api/uploads.js";
 import { Config } from "../settings/settings-config.js";
-import { UploadHaltedError } from "./task-errors.js";
+import {
+  isAbortError,
+  UploadHaltedError,
+  UploadPatienceExhaustedError,
+} from "./task-errors.js";
+import { Patience } from "./patience.js";
 import { TASK_STATUS } from "./upload-status.js";
 
 export class ChunkUploadPool {
@@ -20,25 +28,36 @@ export class ChunkUploadPool {
     this.task = task;
     this.entry = entry;
     this.session = session;
-    this.pending = [];
+    this.queue = [];
     for (let index = 0; index < session.totalChunks; index += 1) {
       if (!session.uploadedChunks.has(index)) {
-        this.pending.push(index);
+        this.queue.push(index);
       }
     }
-    this.nextIndex = 0;
+    this.patience = new Patience(
+      Config.get("initialPatience"),
+      Config.get("maxPatience")
+    );
+    this.inFlight = 0;
+    this.paused = false;
+    this.failed = false;
     this.firstError = null;
+    this.lastChunkError = null;
+    this.waiters = [];
   }
 
   /**
    * 执行所有待上传分片。
    *
-   * @returns {Promise<void>} 全部分片完成后 resolve。
+   * @returns {Promise<number>} 全部分片完成后 resolve 剩余耐心值。
    */
   async run() {
-    const workerCount = Math.min(
-      Config.get("chunkConcurrency"),
-      this.pending.length
+    if (this.queue.length === 0) {
+      return this.patience.remaining;
+    }
+    const workerCount = Math.max(
+      1,
+      Math.min(Config.get("chunkConcurrency"), this.queue.length)
     );
     const workers = [];
     for (let index = 0; index < workerCount; index += 1) {
@@ -48,30 +67,70 @@ export class ChunkUploadPool {
     if (this.firstError) {
       throw this.firstError;
     }
+    if (this.failed) {
+      throw this.lastChunkError || new UploadPatienceExhaustedError();
+    }
+    return this.patience.remaining;
   }
 
   /**
    * 工作池中的单个并发工作者。
    *
-   * @returns {Promise<void>} 无待处理分片时 resolve。
+   * @returns {Promise<void>} 无剩余工作或任务中止时 resolve。
    */
   async runWorker() {
     while (true) {
       if (this.task.status !== TASK_STATUS.UPLOADING) {
         this.firstError = this.firstError || new UploadHaltedError();
+        this.paused = true;
+        this.wakeAll();
         return;
       }
-      const chunkNumber = this.pending[this.nextIndex];
-      this.nextIndex += 1;
-      if (chunkNumber === undefined) {
-        return;
+
+      if (this.paused) {
+        if (this.inFlight === 0) {
+          this.failed = true;
+          this.wakeAll();
+          return;
+        }
+        await this.waitForWake();
+        continue;
       }
+
+      if (this.queue.length === 0) {
+        if (this.inFlight === 0) {
+          return;
+        }
+        await this.waitForWake();
+        continue;
+      }
+
+      const chunkNumber = this.queue.shift();
+      this.inFlight += 1;
       try {
         await this.uploadChunkNumber(chunkNumber);
       } catch (error) {
-        this.firstError = this.firstError || error;
-        return;
+        this.inFlight -= 1;
+        if (error instanceof UploadHaltedError || isAbortError(error)) {
+          this.firstError = this.firstError || error;
+          this.wakeAll();
+          return;
+        }
+        this.lastChunkError = error;
+        this.patience.decrease(1);
+        this.queue.push(chunkNumber);
+        if (this.patience.isNegative) {
+          this.paused = true;
+        }
+        this.wakeAll();
+        continue;
       }
+      this.inFlight -= 1;
+      this.patience.increase(1);
+      if (this.paused && !this.patience.isNegative) {
+        this.paused = false;
+      }
+      this.wakeAll();
     }
   }
 
@@ -104,6 +163,28 @@ export class ChunkUploadPool {
       throw error;
     } finally {
       this.task.removeController(controller);
+    }
+  }
+
+  /**
+   * 等待下一个状态变化。
+   *
+   * @returns {Promise<void>} 被唤醒后 resolve。
+   */
+  waitForWake() {
+    return new Promise((resolve) => {
+      this.waiters.push(resolve);
+    });
+  }
+
+  /**
+   * 唤醒所有等待中的工作者。
+   */
+  wakeAll() {
+    const waiters = this.waiters;
+    this.waiters = [];
+    for (const resolve of waiters) {
+      resolve();
     }
   }
 }

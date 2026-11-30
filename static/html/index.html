@@ -243,6 +243,26 @@
               <select id="settings-chunk-size" class="settings-select"></select>
             </div>
           </div>
+
+          <div class="settings-row">
+            <div class="settings-row__label">
+              <div class="settings-row__title">初始耐心值</div>
+              <div class="settings-row__desc">上传失败后可重传的次数基准，非负整数</div>
+            </div>
+            <div class="settings-row__control">
+              <input id="settings-initial-patience" class="settings-select" type="number" min="0" step="1" aria-label="初始耐心值">
+            </div>
+          </div>
+
+          <div class="settings-row">
+            <div class="settings-row__label">
+              <div class="settings-row__title">耐心值上限</div>
+              <div class="settings-row__desc">上传成功时耐心值最多累加到该值</div>
+            </div>
+            <div class="settings-row__control">
+              <input id="settings-max-patience" class="settings-select" type="number" min="0" step="1" aria-label="耐心值上限">
+            </div>
+          </div>
         </div>
       </div>
     </div>

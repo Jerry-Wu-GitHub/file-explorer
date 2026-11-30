@@ -10,6 +10,14 @@ export class UploadHaltedError extends Error {
   }
 }
 
+/** 耐心值耗尽且没有在途请求时抛出，表示本次上传失败。 */
+export class UploadPatienceExhaustedError extends Error {
+  constructor() {
+    super("上传失败：重传耐心值已耗尽");
+    this.name = "UploadPatienceExhaustedError";
+  }
+}
+
 /**
  * 判断错误是否来自主动中止。
  *

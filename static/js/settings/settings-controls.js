@@ -165,6 +165,8 @@ export function renderSettingsControls() {
   setSelectValue("settings-page-size", settings.pageSize);
   setSelectValue("settings-chunk-concurrency", settings.chunkConcurrency);
   setSelectValue("settings-chunk-size", settings.chunkSize / BYTES_PER_MIB);
+  setSelectValue("settings-initial-patience", settings.initialPatience);
+  setSelectValue("settings-max-patience", settings.maxPatience);
 
   const showHiddenCheckbox = document.getElementById("settings-show-hidden");
   if (showHiddenCheckbox) {

@@ -295,6 +295,28 @@ function handleChunkSizeChange(event) {
 }
 
 /**
+ * 处理初始耐心值变化。
+ *
+ * @param {Event} event 变更事件。
+ */
+function handleInitialPatienceChange(event) {
+  Config.set("initialPatience", Number(event.target.value));
+  renderSettingsControls();
+  notifySettingsUpdated();
+}
+
+/**
+ * 处理耐心值上限变化。
+ *
+ * @param {Event} event 变更事件。
+ */
+function handleMaxPatienceChange(event) {
+  Config.set("maxPatience", Number(event.target.value));
+  renderSettingsControls();
+  notifySettingsUpdated();
+}
+
+/**
  * 初始化设置面板。
  *
  * 应在 `main.js` 中调用一次。
@@ -343,6 +365,12 @@ export function initializeSettingsPanel() {
   document
     .getElementById("settings-chunk-size")
     ?.addEventListener("change", handleChunkSizeChange);
+  document
+    .getElementById("settings-initial-patience")
+    ?.addEventListener("change", handleInitialPatienceChange);
+  document
+    .getElementById("settings-max-patience")
+    ?.addEventListener("change", handleMaxPatienceChange);
 
   getOverlay()?.addEventListener("click", handleOverlayClick);
   document.addEventListener("keydown", handleKeyDown);
