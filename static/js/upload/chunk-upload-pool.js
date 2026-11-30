@@ -6,7 +6,7 @@
  */
 
 import { uploadChunk } from "../api/uploads.js";
-import { MAX_CONCURRENT_CHUNK_UPLOADS } from "../config.js";
+import { Config } from "../settings/settings-config.js";
 import { UploadHaltedError } from "./task-errors.js";
 import { TASK_STATUS } from "./upload-status.js";
 
@@ -37,7 +37,7 @@ export class ChunkUploadPool {
    */
   async run() {
     const workerCount = Math.min(
-      MAX_CONCURRENT_CHUNK_UPLOADS,
+      Config.get("chunkConcurrency"),
       this.pending.length
     );
     const workers = [];

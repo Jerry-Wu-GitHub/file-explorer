@@ -1,47 +1,38 @@
 /**
  * 主题与强调色管理。
  *
- * 主题保存在 `localStorage`，并写入 `<html data-theme="...">`。
- * 强调色通过覆盖 `--accent` CSS 变量生效。首次加载时若未保存过
- * 主题，使用配置中的默认值（跟随系统）。
+ * 主题与强调色统一由全局 `Config` 单例持久化，并分别写入
+ * `<html data-theme="...">` 与 `--accent` CSS 变量。首次加载时若
+ * 未保存过设置，使用配置中的默认值（跟随系统）。
  */
 
 import {
   DEFAULT_ACCENT_COLOR,
   DEFAULT_THEME,
-  STORAGE_KEY_ACCENT_COLOR,
-  STORAGE_KEY_THEME,
   SUPPORTED_THEMES,
   THEME_SYSTEM,
 } from "./config.js";
+import { Config } from "./settings/settings-config.js";
 
 /** 系统暗色偏好媒体查询，用于监听系统主题变化。 */
 const DARK_MEDIA_QUERY = "(prefers-color-scheme: dark)";
 
 /**
- * 从本地存储读取主题；值不合法时回退到默认值。
+ * 读取当前主题；值不合法时回退到默认值。
  *
  * @returns {string} 主题标识。
  */
 export function readStoredTheme() {
-  const stored = window.localStorage.getItem(STORAGE_KEY_THEME);
-  if (stored && SUPPORTED_THEMES.includes(stored)) {
-    return stored;
-  }
-  return DEFAULT_THEME;
+  return Config.get("theme");
 }
 
 /**
- * 从本地存储读取强调色；空值时回退到默认强调色。
+ * 读取当前强调色；空值时回退到默认强调色。
  *
  * @returns {string} 十六进制颜色字符串。
  */
 export function readStoredAccentColor() {
-  const stored = window.localStorage.getItem(STORAGE_KEY_ACCENT_COLOR);
-  if (stored && stored.trim() !== "") {
-    return stored.trim();
-  }
-  return DEFAULT_ACCENT_COLOR;
+  return Config.get("accentColor");
 }
 
 /**
@@ -73,26 +64,27 @@ export function applyAccentColor(accentColor) {
 }
 
 /**
- * 设置主题并持久化到本地存储。
+ * 设置主题并持久化。
  *
  * @param {string} theme 主题标识。
  */
 export function setTheme(theme) {
   const target = SUPPORTED_THEMES.includes(theme) ? theme : DEFAULT_THEME;
-  window.localStorage.setItem(STORAGE_KEY_THEME, target);
+  Config.set("theme", target);
   applyTheme(target);
 }
 
 /**
- * 设置强调色并持久化到本地存储。
+ * 设置强调色并持久化。
  *
  * @param {string} accentColor 十六进制颜色字符串。
  */
 export function setAccentColor(accentColor) {
-  const target = accentColor && accentColor.trim() !== ""
-    ? accentColor.trim()
-    : DEFAULT_ACCENT_COLOR;
-  window.localStorage.setItem(STORAGE_KEY_ACCENT_COLOR, target);
+  const target =
+    accentColor && accentColor.trim() !== ""
+      ? accentColor.trim()
+      : DEFAULT_ACCENT_COLOR;
+  Config.set("accentColor", target);
   applyAccentColor(target);
 }
 

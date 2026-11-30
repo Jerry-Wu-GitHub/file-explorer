@@ -12,9 +12,10 @@ import {
 } from "../api/uploads.js";
 import {
   CHUNKED_UPLOAD_THRESHOLD,
-  DEFAULT_CHUNK_SIZE,
+  MAX_CHUNK_SIZE,
   MAX_CHUNKS,
 } from "../config.js";
+import { Config } from "../settings/settings-config.js";
 import { ChunkUploadPool } from "./chunk-upload-pool.js";
 import {
   getFilename,
@@ -30,16 +31,20 @@ import { cancelTaskSession } from "./task-session.js";
 import { TASK_STATUS } from "./upload-status.js";
 
 /**
- * 根据文件大小选择分片大小。
+ * 根据用户设置与文件大小选择分片大小。
+ *
+ * 优先使用设置中的分片大小；当分片数量会超过上限时，按
+ * `fileSize / MAX_CHUNKS` 放大，但不超过后端允许的最大分片大小。
  *
  * @param {number} fileSize 文件总字节数。
  * @returns {number} 分片大小。
  */
 function pickChunkSize(fileSize) {
-  if (fileSize <= DEFAULT_CHUNK_SIZE * MAX_CHUNKS) {
-    return DEFAULT_CHUNK_SIZE;
+  const preferred = Config.get("chunkSize");
+  if (fileSize <= preferred * MAX_CHUNKS) {
+    return preferred;
   }
-  return Math.ceil(fileSize / MAX_CHUNKS);
+  return Math.min(MAX_CHUNK_SIZE, Math.ceil(fileSize / MAX_CHUNKS));
 }
 
 /**

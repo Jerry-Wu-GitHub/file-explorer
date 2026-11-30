@@ -68,17 +68,44 @@ export const STORAGE_KEY_SORT = "fe.sort";
 /** 本地存储键：是否显示隐藏项目。 */
 export const STORAGE_KEY_SHOW_HIDDEN = "fe.showHidden";
 
+/** 本地存储键：每页数量。 */
+export const STORAGE_KEY_PAGE_SIZE = "fe.pageSize";
+
+/** 本地存储键：分片上传并发数。 */
+export const STORAGE_KEY_CHUNK_CONCURRENCY = "fe.chunkConcurrency";
+
+/** 本地存储键：分片大小。 */
+export const STORAGE_KEY_CHUNK_SIZE = "fe.chunkSize";
+
 /** 默认是否显示隐藏项目。 */
 export const DEFAULT_SHOW_HIDDEN = false;
+
+/** 每页数量可选项，均不超过 `MAX_PAGE_SIZE`。 */
+export const PAGE_SIZE_OPTIONS = [25, 50, 100, 200];
 
 /** 文本文件预览时读取的最大字节数，超过则退化为下载。 */
 export const TEXT_PREVIEW_MAX_BYTES = 2 * 1024 * 1024;
 
+/** 1 MiB 对应的字节数。 */
+export const BYTES_PER_MIB = 1024 * 1024;
+
 /** 默认分片大小（字节）：16 MiB。与后端 DEFAULT_CHUNK_SIZE 一致。 */
 export const DEFAULT_CHUNK_SIZE = 16 * 1024 * 1024;
 
-/** 分片上传并发上限。 */
-export const MAX_CONCURRENT_CHUNK_UPLOADS = 4;
+/** 分片上传并发默认值。 */
+export const DEFAULT_CHUNK_CONCURRENCY = 4;
+
+/** 分片上传并发允许的最小值。 */
+export const MIN_CHUNK_CONCURRENCY = 1;
+
+/** 分片上传并发允许的最大值。 */
+export const MAX_CHUNK_CONCURRENCY = 8;
+
+/** 分片上传并发可选项。 */
+export const CHUNK_CONCURRENCY_OPTIONS = [1, 2, 3, 4, 5, 6, 8];
+
+/** 分片大小可选项（单位：MiB），均落在后端允许范围内。 */
+export const CHUNK_SIZE_MIB_OPTIONS = [1, 2, 4, 8, 16, 32, 64, 128, 256];
 
 /** 预览模态框可展示的图片 MIME 前缀。 */
 export const IMAGE_MIME_PREFIX = "image/";

@@ -10,32 +10,8 @@
  * 调试；订阅者在每次 setter 调用后收到完整快照。
  */
 
-import {
-  DEFAULT_PAGE,
-  DEFAULT_PAGE_SIZE,
-  DEFAULT_SHOW_HIDDEN,
-  DEFAULT_SORT,
-  DEFAULT_VIEW_MODE,
-  STORAGE_KEY_VIEW_MODE,
-  SUPPORTED_VIEW_MODES,
-} from "./config.js";
-
-/**
- * 从本地存储读取视图模式；值不合法时回退到默认值。
- *
- * @returns {string} 视图模式。
- */
-function readStoredViewMode() {
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY_VIEW_MODE);
-    if (stored && SUPPORTED_VIEW_MODES.includes(stored)) {
-      return stored;
-    }
-  } catch (error) {
-    console.error("读取视图模式失败：", error);
-  }
-  return DEFAULT_VIEW_MODE;
-}
+import { DEFAULT_PAGE } from "./config.js";
+import { Config } from "./settings/settings-config.js";
 
 /**
  * 解析排序表达式 `<字段>,<方向>`。
@@ -60,19 +36,28 @@ export function buildSortExpression(sort) {
   return `${sort.field},${sort.direction}`;
 }
 
+/**
+ * 构造初始状态，从全局设置读取持久化的查看偏好。
+ *
+ * @returns {Object} 初始状态对象。
+ */
+function createInitialState() {
+  return {
+    currentPath: "/",
+    entries: [],
+    selectedPaths: [],
+    clipboard: null,
+    pagination: { page: DEFAULT_PAGE, size: Config.get("pageSize"), total: 0 },
+    sort: parseSortExpression(Config.get("sort")),
+    showHidden: Config.get("showHidden"),
+    viewMode: Config.get("viewMode"),
+    loading: false,
+    error: null,
+  };
+}
+
 /** 内部状态对象。仅供本模块修改。 */
-let currentState = {
-  currentPath: "/",
-  entries: [],
-  selectedPaths: [],
-  clipboard: null,
-  pagination: { page: DEFAULT_PAGE, size: DEFAULT_PAGE_SIZE, total: 0 },
-  sort: parseSortExpression(DEFAULT_SORT),
-  showHidden: DEFAULT_SHOW_HIDDEN,
-  viewMode: readStoredViewMode(),
-  loading: false,
-  error: null,
-};
+let currentState = createInitialState();
 
 /** 订阅者集合。 */
 const listeners = new Set();
@@ -138,18 +123,7 @@ export function subscribe(listener) {
  * 重置状态为初始值。
  */
 export function resetState() {
-  currentState = {
-    currentPath: "/",
-    entries: [],
-    selectedPaths: [],
-    clipboard: null,
-    pagination: { page: DEFAULT_PAGE, size: DEFAULT_PAGE_SIZE, total: 0 },
-    sort: parseSortExpression(DEFAULT_SORT),
-    showHidden: DEFAULT_SHOW_HIDDEN,
-    viewMode: readStoredViewMode(),
-    loading: false,
-    error: null,
-  };
+  currentState = createInitialState();
   notify();
 }
 
@@ -185,22 +159,40 @@ export function setPagination(pagination) {
 }
 
 /**
- * 设置排序字段与方向。
+ * 设置每页数量并持久化，重置到第 1 页。
+ *
+ * @param {number} size 每页数量。
+ */
+export function setPageSize(size) {
+  Config.set("pageSize", size);
+  updateState({
+    pagination: {
+      ...currentState.pagination,
+      page: DEFAULT_PAGE,
+      size: Config.get("pageSize"),
+    },
+  });
+}
+
+/**
+ * 设置排序字段与方向并持久化。
  *
  * @param {string} field 排序字段。
  * @param {string} direction 排序方向。
  */
 export function setSort(field, direction) {
-  updateState({ sort: { field, direction } });
+  Config.set("sort", buildSortExpression({ field, direction }));
+  updateState({ sort: parseSortExpression(Config.get("sort")) });
 }
 
 /**
- * 通过表达式设置排序。
+ * 通过表达式设置排序并持久化。
  *
  * @param {string} expression 排序表达式。
  */
 export function setSortExpression(expression) {
-  updateState({ sort: parseSortExpression(expression) });
+  Config.set("sort", expression);
+  updateState({ sort: parseSortExpression(Config.get("sort")) });
 }
 
 /**
@@ -218,24 +210,18 @@ export function getSortExpression() {
  * @param {string} viewMode 视图模式。
  */
 export function setViewMode(viewMode) {
-  const target = SUPPORTED_VIEW_MODES.includes(viewMode)
-    ? viewMode
-    : DEFAULT_VIEW_MODE;
-  try {
-    window.localStorage.setItem(STORAGE_KEY_VIEW_MODE, target);
-  } catch (error) {
-    console.error("保存视图模式失败：", error);
-  }
-  updateState({ viewMode: target });
+  Config.set("viewMode", viewMode);
+  updateState({ viewMode: Config.get("viewMode") });
 }
 
 /**
- * 设置是否显示隐藏项目。
+ * 设置是否显示隐藏项目并持久化。
  *
  * @param {boolean} showHidden 是否显示。
  */
 export function setShowHidden(showHidden) {
-  updateState({ showHidden: Boolean(showHidden) });
+  Config.set("showHidden", Boolean(showHidden));
+  updateState({ showHidden: Config.get("showHidden") });
 }
 
 /**

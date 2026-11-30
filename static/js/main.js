@@ -26,6 +26,7 @@ import { initializeContextMenu, showBlankContextMenu, showEntryContextMenu } fro
 import { initializeSelection } from "./selection.js";
 import { initializeKeyboard } from "./keyboard.js";
 import { initializePreview, openPreview } from "./preview.js";
+import { initializeSettingsPanel } from "./settings/settings-panel.js";
 import { initializeUploader, openFilePicker, openFolderPicker } from "./uploader.js";
 
 import {
@@ -237,6 +238,7 @@ async function setSortAndReload(field, direction) {
 function initializeUserInterface() {
   initializePreview();
   initializeSelection();
+  initializeSettingsPanel();
 
   initializeFileList({
     onEntryClick(event, path) {
