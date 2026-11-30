@@ -93,7 +93,7 @@ export const BYTES_PER_MIB = 1024 * 1024;
 export const DEFAULT_CHUNK_SIZE = 16 * 1024 * 1024;
 
 /** 分片上传并发默认值。 */
-export const DEFAULT_CHUNK_CONCURRENCY = 4;
+export const DEFAULT_CHUNK_CONCURRENCY = 2;
 
 /** 分片上传并发允许的最小值。 */
 export const MIN_CHUNK_CONCURRENCY = 1;
