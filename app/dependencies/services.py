@@ -13,6 +13,7 @@ from ..services.file_service import FileService
 from ..services.metadata_service import MetadataService
 from ..services.modify_service import ModifyService
 from ..services.path_service import get_path_service
+from ..services.relay_service import RelayTransferService
 from ..services.search_service import SearchService
 from ..services.small_file_upload_service import SmallFileUploadService
 from ..services.upload_cleanup_service import UploadCleanupService
@@ -78,6 +79,12 @@ def get_small_file_upload_service() -> SmallFileUploadService:
 
 
 @lru_cache(maxsize=1)
+def get_relay_transfer_service() -> RelayTransferService:
+    """获取 :class:`RelayTransferService` 单例。"""
+    return RelayTransferService(get_config())
+
+
+@lru_cache(maxsize=1)
 def get_upload_session_repository() -> UploadSessionRepository:
     """获取 :class:`UploadSessionRepository` 单例。"""
     return UploadSessionRepository(get_config().upload_database_path)
@@ -128,6 +135,7 @@ __all__ = [
     "get_search_service",
     "get_archive_service",
     "get_small_file_upload_service",
+    "get_relay_transfer_service",
     "get_upload_session_repository",
     "get_upload_chunk_storage",
     "get_upload_lock_manager",

@@ -373,6 +373,36 @@ def build_archive_name(
     return "/".join(parts)
 
 
+def build_archive_spool(
+    entries: list[ArchiveEntry],
+) -> tuple[SpooledTemporaryFile, int]:
+    """将归档条目打包为可重复读取的临时 ZIP 文件。
+
+    小包留在内存、大包自动溢出到磁盘。返回前文件指针已重置到开头，
+    调用方负责在使用完毕后关闭该临时文件。
+
+    Args:
+        entries: 归档条目列表。
+
+    Returns:
+        二元组 ``(spool, size)``，分别为临时文件对象与 ZIP 字节数。
+    """
+    spool = SpooledTemporaryFile(
+        max_size=MAX_ARCHIVE_MEMORY_BUFFER, suffix=".zip"
+    )
+    try:
+        with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED) as archive:
+            for entry in entries:
+                archive.write(entry.real_path, entry.archive_name)
+        spool.seek(0, os.SEEK_END)
+        size = spool.tell()
+        spool.seek(0)
+        return spool, size
+    except BaseException:
+        spool.close()
+        raise
+
+
 def iter_archive_stream(entries: list[ArchiveEntry]) -> Iterator[bytes]:
     """将归档条目流式打包为 ZIP 字节流。
 
@@ -386,13 +416,8 @@ def iter_archive_stream(entries: list[ArchiveEntry]) -> Iterator[bytes]:
     Yields:
         ZIP 格式的字节块。
     """
-    with SpooledTemporaryFile(
-        max_size=MAX_ARCHIVE_MEMORY_BUFFER, suffix=".zip"
-    ) as spool:
-        with zipfile.ZipFile(spool, "w", zipfile.ZIP_DEFLATED) as archive:
-            for entry in entries:
-                archive.write(entry.real_path, entry.archive_name)
-        spool.seek(0)
+    spool, _ = build_archive_spool(entries)
+    with spool:
         while True:
             chunk = spool.read(ARCHIVE_STREAM_CHUNK_SIZE)
             if not chunk:
@@ -406,6 +431,7 @@ __all__ = [
     "ArchiveService",
     "ArchiveSource",
     "build_archive_name",
+    "build_archive_spool",
     "find_common_directory",
     "iter_archive_stream",
     "join_archive_name",

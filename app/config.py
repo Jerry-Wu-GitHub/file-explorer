@@ -29,6 +29,9 @@ from .constants import (
     DEFAULT_FOLLOW_LINK,
     DEFAULT_PAGE,
     DEFAULT_PAGE_SIZE,
+    DEFAULT_RELAY_INITIAL_PATIENCE,
+    DEFAULT_RELAY_MAX_PATIENCE,
+    DEFAULT_RELAY_TIMEOUT_SECONDS,
     DEFAULT_THEME,
     HOST,
     MAX_CHUNKS,
@@ -165,6 +168,21 @@ _DEFAULT_THEME = getenv("DEFAULT_THEME", DEFAULT_THEME)
 _DEFAULT_ACCENT_COLOR = getenv(
     "DEFAULT_ACCENT_COLOR", DEFAULT_ACCENT_COLOR
 )
+_RELAY_TIMEOUT_SECONDS = getenv(
+    "RELAY_TIMEOUT_SECONDS",
+    DEFAULT_RELAY_TIMEOUT_SECONDS,
+    int,
+)
+_RELAY_INITIAL_PATIENCE = getenv(
+    "RELAY_INITIAL_PATIENCE",
+    DEFAULT_RELAY_INITIAL_PATIENCE,
+    int,
+)
+_RELAY_MAX_PATIENCE = getenv(
+    "RELAY_MAX_PATIENCE",
+    DEFAULT_RELAY_MAX_PATIENCE,
+    int,
+)
 
 
 @dataclass(frozen=True)
@@ -294,6 +312,21 @@ class Config:
     default_accent_color: str = field(
         default=_DEFAULT_ACCENT_COLOR,
         metadata={"description": "前端默认强调色，十六进制颜色字符串"},
+    )
+
+    relay_timeout_seconds: int = field(
+        default=_RELAY_TIMEOUT_SECONDS,
+        metadata={"description": "访问传输中继服务的 HTTP 请求超时时间（秒）"},
+    )
+
+    relay_initial_patience: int = field(
+        default=_RELAY_INITIAL_PATIENCE,
+        metadata={"description": "通过中继传输分片时的初始耐心值"},
+    )
+
+    relay_max_patience: int = field(
+        default=_RELAY_MAX_PATIENCE,
+        metadata={"description": "通过中继传输分片时的耐心值上限"},
     )
 
 

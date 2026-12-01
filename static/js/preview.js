@@ -19,6 +19,8 @@ import {
   TEXT_PREVIEW_MAX_BYTES,
 } from "./config.js";
 import { formatSize, formatTimestamp } from "./format.js";
+import { downloadFileViaRelay } from "./relay/relay-download.js";
+import { Config } from "./settings/settings-config.js";
 import { showError } from "./toast.js";
 
 /** 是否已初始化。 */
@@ -58,7 +60,15 @@ export function isTextMime(mimeType) {
  *
  * @param {string} path 文件的沙箱虚拟路径。
  */
-export function triggerDownload(path) {
+export async function triggerDownload(path) {
+  if (Config.get("relayEnabled")) {
+    try {
+      await downloadFileViaRelay(path);
+    } catch (error) {
+      showError(error);
+    }
+    return;
+  }
   const url = buildContentDownloadUrl(path);
   const link = document.createElement("a");
   link.href = url;

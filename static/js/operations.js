@@ -23,8 +23,13 @@ import {
   deleteEntry,
   renameEntry,
 } from "./api/files.js";
+import { Config } from "./settings/settings-config.js";
+import {
+  downloadFileViaRelay,
+  downloadZipViaRelay,
+} from "./relay/relay-download.js";
 import { clearClipboard, getState, setClipboard, setSelection } from "./state.js";
-import { showError, showSuccess } from "./toast.js";
+import { showError, showInfo, showSuccess } from "./toast.js";
 
 /** 操作完成后调用的刷新回调。默认为空，由 `main.js` 注入。 */
 let refreshCallback = () => {};
@@ -334,13 +339,41 @@ export async function pasteClipboard() {
 /**
  * 下载当前选中的每个条目。
  *
- * 浏览器对多个并发下载有节流限制；此处按顺序打开新标签。
+ * 开启中继传输时通过后端 SSE 分片流逐片下载并拼接；否则浏览器
+ * 对多个并发下载有节流限制，此处按顺序打开新标签。
+ *
+ * @returns {Promise<void>} 下载任务处理完成后 resolve。
  */
-export function downloadSelection() {
+export async function downloadSelection() {
   const selected = getState().selectedPaths;
   if (selected.length === 0) {
     return;
   }
+
+  if (Config.get("relayEnabled")) {
+    showInfo(`正在通过传输中继下载 ${selected.length} 个文件…`);
+    let succeeded = 0;
+    let failed = 0;
+    for (const path of selected) {
+      try {
+        await downloadFileViaRelay(path);
+        succeeded += 1;
+      } catch (error) {
+        failed += 1;
+        console.error("中继下载失败：", path, error);
+        showError(error);
+      }
+    }
+    if (failed === 0) {
+      showSuccess(`已通过中继下载 ${succeeded} 个文件`);
+    } else if (succeeded === 0) {
+      showError(`中继下载失败：${failed} 个文件`);
+    } else {
+      showError(`部分下载成功：成功 ${succeeded} 个，失败 ${failed} 个`);
+    }
+    return;
+  }
+
   for (const path of selected) {
     const url = buildContentDownloadUrl(path);
     window.open(url, "_blank");
@@ -349,12 +382,28 @@ export function downloadSelection() {
 
 /**
  * 将当前选中条目打包为 ZIP 下载。
+ *
+ * 开启中继传输时通过后端 SSE 分片流下载 ZIP 并拼接。
+ *
+ * @returns {Promise<void>} 下载任务处理完成后 resolve。
  */
-export function downloadSelectionZip() {
+export async function downloadSelectionZip() {
   const selected = getState().selectedPaths;
   if (selected.length === 0) {
     return;
   }
+
+  if (Config.get("relayEnabled")) {
+    showInfo("正在通过传输中继下载压缩包…");
+    try {
+      const result = await downloadZipViaRelay(selected);
+      showSuccess(`压缩包已通过中继下载：${result.filename}`);
+    } catch (error) {
+      showError(error);
+    }
+    return;
+  }
+
   const url = buildZipDownloadUrl(selected);
   window.open(url, "_blank");
 }

@@ -6,6 +6,7 @@
  * 整形与调用 `client.js`。
  */
 
+import { RELAY_REQUEST_TIMEOUT_MILLISECONDS } from "../config.js";
 import {
   deleteRequest,
   getData,
@@ -13,7 +14,10 @@ import {
   putBinary,
   requestWithFallback,
 } from "./client.js";
-import { uploadBinaryWithProgress } from "./transfer.js";
+import {
+  putFormDataWithProgress,
+  uploadBinaryWithProgress,
+} from "./transfer.js";
 
 /** 分片上传接口的 API 路径。 */
 const UPLOADS_PATH = "/files/uploads";
@@ -48,16 +52,30 @@ export function getUploadStatus(uploadId) {
  *
  * @param {string} uploadId 上传会话 ID。
  * @param {number} chunkNumber 分片编号，从 0 开始。
- * @param {Blob|ArrayBuffer} content 分片二进制内容。
+ * @param {Blob|ArrayBuffer|null} content 分片二进制内容。
  * @param {Object} [options] 可选请求头与进度选项。
  * @param {string} [options.contentMd5] `Content-MD5` 头值。
  * @param {string} [options.chunkSha256] `X-Chunk-SHA256` 头值。
+ * @param {string} [options.fileUrl] 传输中继提供的分片下载地址；
+ *     提供时后端会从中继下载分片，忽略 `content`。
  * @param {(loaded: number, total: number) => void} [options.onProgress]
  *     分片上传进度回调。
  * @param {AbortSignal} [options.signal] 中止信号。
  * @returns {Promise<Object>} 分片上传结果。
  */
 export function uploadChunk(uploadId, chunkNumber, content, options = {}) {
+  const path = `${UPLOADS_PATH}/${encodeURIComponent(
+    uploadId
+  )}/chunks/${chunkNumber}`;
+  if (options.fileUrl) {
+    const formData = new FormData();
+    formData.append("file_url", options.fileUrl);
+    return putFormDataWithProgress(path, formData, {}, {
+      signal: options.signal,
+      timeout: RELAY_REQUEST_TIMEOUT_MILLISECONDS,
+    });
+  }
+
   const headers = {};
   if (options.contentMd5) {
     headers["Content-MD5"] = options.contentMd5;
@@ -65,9 +83,6 @@ export function uploadChunk(uploadId, chunkNumber, content, options = {}) {
   if (options.chunkSha256) {
     headers["X-Chunk-SHA256"] = options.chunkSha256;
   }
-  const path = `${UPLOADS_PATH}/${encodeURIComponent(
-    uploadId
-  )}/chunks/${chunkNumber}`;
   if (options.onProgress || options.signal) {
     return uploadBinaryWithProgress(path, content, headers, {
       onProgress: options.onProgress,

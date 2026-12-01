@@ -10,6 +10,7 @@ import {
   CHUNK_CONCURRENCY_OPTIONS,
   CHUNK_SIZE_MIB_OPTIONS,
   PAGE_SIZE_OPTIONS,
+  RELAY_WARMUP_SECONDS_OPTIONS,
 } from "../config.js";
 import { Config } from "./settings-config.js";
 
@@ -79,6 +80,19 @@ function formatChunkSizeLabel(value) {
 }
 
 /**
+ * 生成中继加热间隔选项文案。
+ *
+ * @param {number} value 间隔秒数。
+ * @returns {string} 文案。
+ */
+function formatRelayWarmupLabel(value) {
+  if (value % 60 === 0) {
+    return `${value / 60} 分钟`;
+  }
+  return `${value} 秒`;
+}
+
+/**
  * 初始化由配置常量驱动的下拉选项。
  */
 export function initializeSettingsControls() {
@@ -92,6 +106,11 @@ export function initializeSettingsControls() {
     "settings-chunk-size",
     CHUNK_SIZE_MIB_OPTIONS,
     formatChunkSizeLabel
+  );
+  populateSelect(
+    "settings-relay-warmup-seconds",
+    RELAY_WARMUP_SECONDS_OPTIONS,
+    formatRelayWarmupLabel
   );
 }
 
@@ -167,10 +186,22 @@ export function renderSettingsControls() {
   setSelectValue("settings-chunk-size", settings.chunkSize / BYTES_PER_MIB);
   setSelectValue("settings-initial-patience", settings.initialPatience);
   setSelectValue("settings-max-patience", settings.maxPatience);
+  setSelectValue("settings-relay-base-url", settings.relayBaseUrl);
+  setSelectValue(
+    "settings-relay-warmup-seconds",
+    settings.relayWarmupSeconds
+  );
 
   const showHiddenCheckbox = document.getElementById("settings-show-hidden");
   if (showHiddenCheckbox) {
     showHiddenCheckbox.checked = settings.showHidden;
+  }
+
+  const relayEnabledCheckbox = document.getElementById(
+    "settings-relay-enabled"
+  );
+  if (relayEnabledCheckbox) {
+    relayEnabledCheckbox.checked = settings.relayEnabled;
   }
 
   updateThemeButtons(settings.theme);

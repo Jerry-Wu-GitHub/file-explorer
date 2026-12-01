@@ -14,7 +14,7 @@ from app.config import Config
 from app.dependencies.services import get_content_service
 from app.errors import register_exception_handlers
 from app.middleware import RequestIdMiddleware
-from app.routes.files import router as files_router
+from app.routers.files import router as files_router
 from app.services.content_service import ContentService
 from app.services.path_service import PathService
 

@@ -14,7 +14,9 @@ import {
   CHUNKED_UPLOAD_THRESHOLD,
   MAX_CHUNK_SIZE,
   MAX_CHUNKS,
+  RELAY_REQUEST_TIMEOUT_MILLISECONDS,
 } from "../config.js";
+import { uploadBlobToRelay } from "../relay/relay-api.js";
 import { Config } from "../settings/settings-config.js";
 import { ChunkUploadPool } from "./chunk-upload-pool.js";
 import {
@@ -68,6 +70,21 @@ function pauseForConflict(task, entry) {
 }
 
 /**
+ * 更新单个条目的在途进度。
+ *
+ * @param {Object} task 上传任务。
+ * @param {string} progressKey 进度键。
+ * @param {number} fileSize 文件总字节数。
+ * @param {number} loaded 已传输字节数。
+ * @param {number} total 本次请求总字节数。
+ */
+function updateEntryProgress(task, progressKey, fileSize, loaded, total) {
+  const ratio = total > 0 ? loaded / total : 0;
+  const size = Math.min(fileSize, fileSize * ratio);
+  task.inFlightBytes.set(progressKey, Math.round(size));
+}
+
+/**
  * 小文件上传，带进度、暂停与覆盖支持。
  *
  * @param {Object} task 上传任务。
@@ -84,14 +101,44 @@ async function uploadSmallEntry(task, entry) {
   const progressKey = `file-${task.currentIndex}`;
   task.addController(controller);
   try {
+    let fileUrl = null;
+    if (Config.get("relayEnabled")) {
+      fileUrl = await uploadBlobToRelay(
+        Config.get("relayBaseUrl"),
+        entry.file,
+        filename,
+        {
+          signal: controller.signal,
+          timeout: RELAY_REQUEST_TIMEOUT_MILLISECONDS,
+          onProgress(loaded, total) {
+            updateEntryProgress(
+              task,
+              progressKey,
+              entry.file.size,
+              loaded,
+              total
+            );
+          },
+        }
+      );
+      task.inFlightBytes.set(progressKey, entry.file.size);
+    }
+
     const metadata = await uploadSmallFile(targetDirectory, entry.file, {
       filename,
       overwrite: task.overwriteCurrentFile,
+      fileUrl: fileUrl || undefined,
       signal: controller.signal,
       onProgress(loaded, total) {
-        const ratio = total > 0 ? loaded / total : 0;
-        const size = Math.min(entry.file.size, entry.file.size * ratio);
-        task.inFlightBytes.set(progressKey, Math.round(size));
+        if (fileUrl === null) {
+          updateEntryProgress(
+            task,
+            progressKey,
+            entry.file.size,
+            loaded,
+            total
+          );
+        }
       },
     });
     task.inFlightBytes.delete(progressKey);

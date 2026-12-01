@@ -11,6 +11,7 @@ from .file_service import FileService
 from .metadata_service import MetadataService
 from .modify_service import ModifyService
 from .path_service import PathService, get_path_service
+from .relay_service import RelayTransferService
 from .search_service import SearchService
 from .small_file_upload_service import (
     SmallFileUploadService,
@@ -30,6 +31,7 @@ __all__ = [
     "SearchService",
     "ArchiveService",
     "ArchiveEntry",
+    "RelayTransferService",
     "iter_archive_stream",
     "SmallFileUploadService",
     "sanitize_upload_filename",

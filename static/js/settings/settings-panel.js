@@ -8,6 +8,7 @@
 
 import { BYTES_PER_MIB } from "../config.js";
 import { goToPage, reloadCurrentContext } from "../explorer.js";
+import { restartRelayHeater } from "../relay/relay-heater.js";
 import { setAccentColor, setTheme } from "../theme.js";
 import {
   setPageSize,
@@ -26,7 +27,7 @@ import { Config } from "./settings-config.js";
 const TAB_TITLES = {
   appearance: "外观",
   view: "查看",
-  upload: "上传",
+  transfer: "传输",
 };
 
 /** 提示节流时间（毫秒），避免连续操作刷屏。 */
@@ -317,6 +318,40 @@ function handleMaxPatienceChange(event) {
 }
 
 /**
+ * 处理中继传输开关变化。
+ *
+ * @param {Event} event 变更事件。
+ */
+function handleRelayEnabledChange(event) {
+  Config.set("relayEnabled", event.target.checked);
+  restartRelayHeater();
+  notifySettingsUpdated();
+}
+
+/**
+ * 处理中继服务地址变化。
+ *
+ * @param {Event} event 变更事件。
+ */
+function handleRelayBaseUrlChange(event) {
+  Config.set("relayBaseUrl", event.target.value);
+  renderSettingsControls();
+  restartRelayHeater();
+  notifySettingsUpdated();
+}
+
+/**
+ * 处理中继加热间隔变化。
+ *
+ * @param {Event} event 变更事件。
+ */
+function handleRelayWarmupChange(event) {
+  Config.set("relayWarmupSeconds", Number(event.target.value));
+  restartRelayHeater();
+  notifySettingsUpdated();
+}
+
+/**
  * 初始化设置面板。
  *
  * 应在 `main.js` 中调用一次。
@@ -371,6 +406,15 @@ export function initializeSettingsPanel() {
   document
     .getElementById("settings-max-patience")
     ?.addEventListener("change", handleMaxPatienceChange);
+  document
+    .getElementById("settings-relay-enabled")
+    ?.addEventListener("change", handleRelayEnabledChange);
+  document
+    .getElementById("settings-relay-base-url")
+    ?.addEventListener("change", handleRelayBaseUrlChange);
+  document
+    .getElementById("settings-relay-warmup-seconds")
+    ?.addEventListener("change", handleRelayWarmupChange);
 
   getOverlay()?.addEventListener("click", handleOverlayClick);
   document.addEventListener("keydown", handleKeyDown);

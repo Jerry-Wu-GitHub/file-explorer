@@ -27,6 +27,7 @@ import { initializeSelection } from "./selection.js";
 import { initializeKeyboard } from "./keyboard.js";
 import { initializePreview, openPreview } from "./preview.js";
 import { initializeSettingsPanel } from "./settings/settings-panel.js";
+import { initializeRelayHeater } from "./relay/relay-heater.js";
 import { initializeUploader, openFilePicker, openFolderPicker } from "./uploader.js";
 
 import {
@@ -360,6 +361,7 @@ async function bootstrap() {
   initializeTheme();
   setOperationsRefreshCallback(reloadCurrentContext);
   initializeUserInterface();
+  initializeRelayHeater();
   initializePagination();
   initializeStateSubscriptions();
   initializeNavigationSubscriptions();

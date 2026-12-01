@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 from app.config import Config
 from app.errors import register_exception_handlers
 from app.middleware import RequestIdMiddleware
-from app.routes.pages import router as pages_router
+from app.routers.pages import router as pages_router
 
 
 def create_config(static_directory: Path) -> Config:
@@ -82,7 +82,7 @@ def client(
         测试客户端。
     """
     fake_get_config = partial(create_config, static_directory)
-    monkeypatch.setattr("app.routes.pages.get_config", fake_get_config)
+    monkeypatch.setattr("app.routers.pages.get_config", fake_get_config)
     return build_client()
 
 
@@ -127,7 +127,7 @@ def test_index_page_returns_placeholder_when_missing(
     (html_directory / "metadata.html").write_text("META", encoding="utf-8")
 
     fake_get_config = partial(create_config, directory)
-    monkeypatch.setattr("app.routes.pages.get_config", fake_get_config)
+    monkeypatch.setattr("app.routers.pages.get_config", fake_get_config)
 
     client = build_client()
     response = client.get("/")
@@ -146,7 +146,7 @@ def test_metadata_page_returns_placeholder_when_missing(
     (html_directory / "index.html").write_text("INDEX", encoding="utf-8")
 
     fake_get_config = partial(create_config, directory)
-    monkeypatch.setattr("app.routes.pages.get_config", fake_get_config)
+    monkeypatch.setattr("app.routers.pages.get_config", fake_get_config)
 
     client = build_client()
     response = client.get("/metadata")

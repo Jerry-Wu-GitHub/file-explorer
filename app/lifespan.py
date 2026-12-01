@@ -19,6 +19,7 @@ from starlette.middleware.cors import CORSMiddleware
 from .config import get_config
 from .dependencies.services import get_upload_cleanup_service
 from .middleware import RequestIdMiddleware
+from .services.relay_service import close_http_client
 from .services.upload_cleanup_service import (
     CLEANUP_SHUTDOWN_TIMEOUT_SECONDS,
 )
@@ -90,3 +91,4 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
             logger.warning("上传清理任务未在超时内停止，已强制取消")
             cleanup_task.cancel()
         logger.info("上传清理任务已停止")
+        await close_http_client()

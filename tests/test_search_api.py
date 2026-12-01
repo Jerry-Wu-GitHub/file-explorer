@@ -14,7 +14,7 @@ from app.config import Config
 from app.dependencies.services import get_search_service
 from app.errors import register_exception_handlers
 from app.middleware import RequestIdMiddleware
-from app.routes.search import router as search_router
+from app.routers.search import router as search_router
 from app.services.metadata_service import MetadataService
 from app.services.path_service import PathService
 from app.services.search_service import SearchService

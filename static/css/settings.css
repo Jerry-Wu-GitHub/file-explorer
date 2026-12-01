@@ -195,11 +195,17 @@
   box-shadow: 0 0 0 2px var(--focus-ring);
 }
 
-input[type="checkbox"]#settings-show-hidden {
+input[type="checkbox"]#settings-show-hidden,
+input[type="checkbox"]#settings-relay-enabled {
   width: 16px;
   height: 16px;
   accent-color: var(--accent);
   cursor: pointer;
+}
+
+.settings-input--wide {
+  width: 280px;
+  max-width: 100%;
 }
 
 /* 主题分段按钮 */

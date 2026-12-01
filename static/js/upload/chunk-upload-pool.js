@@ -9,6 +9,8 @@
  */
 
 import { uploadChunk } from "../api/uploads.js";
+import { RELAY_REQUEST_TIMEOUT_MILLISECONDS } from "../config.js";
+import { uploadBlobToRelay } from "../relay/relay-api.js";
 import { Config } from "../settings/settings-config.js";
 import {
   isAbortError,
@@ -39,6 +41,9 @@ export class ChunkUploadPool {
       Config.get("maxPatience")
     );
     this.initialPatience = this.patience.remaining;
+    this.relayEnabled = Boolean(Config.get("relayEnabled"));
+    this.relayBaseUrl = Config.get("relayBaseUrl");
+    this.relayUrls = new Map();
     this.inFlight = 0;
     this.paused = false;
     this.failed = false;
@@ -148,14 +153,28 @@ export class ChunkUploadPool {
     const controller = new AbortController();
     this.task.addController(controller);
     try {
-      await uploadChunk(this.session.uploadId, chunkNumber, blob, {
-        signal: controller.signal,
-        onProgress: (loaded, total) => {
-          const ratio = total > 0 ? loaded / total : 0;
-          const size = Math.min(blob.size, blob.size * ratio);
-          this.task.inFlightBytes.set(chunkNumber, Math.round(size));
-        },
-      });
+      if (this.relayEnabled) {
+        const fileUrl = await this.resolveRelayUrl(
+          chunkNumber,
+          blob,
+          controller.signal
+        );
+        this.task.inFlightBytes.set(chunkNumber, blob.size);
+        await uploadChunk(this.session.uploadId, chunkNumber, null, {
+          signal: controller.signal,
+          fileUrl,
+        });
+        this.relayUrls.delete(chunkNumber);
+      } else {
+        await uploadChunk(this.session.uploadId, chunkNumber, blob, {
+          signal: controller.signal,
+          onProgress: (loaded, total) => {
+            const ratio = total > 0 ? loaded / total : 0;
+            const size = Math.min(blob.size, blob.size * ratio);
+            this.task.inFlightBytes.set(chunkNumber, Math.round(size));
+          },
+        });
+      }
       this.task.inFlightBytes.delete(chunkNumber);
       this.session.uploadedChunks.add(chunkNumber);
       this.task.currentBaseBytes += blob.size;
@@ -165,6 +184,37 @@ export class ChunkUploadPool {
     } finally {
       this.task.removeController(controller);
     }
+  }
+
+  /**
+   * 获取分片在中继中的下载地址；已上传过的分片复用缓存地址。
+   *
+   * @param {number} chunkNumber 分片编号。
+   * @param {Blob} blob 分片内容。
+   * @param {AbortSignal} signal 中止信号。
+   * @returns {Promise<string>} 分片的 `file_url`。
+   */
+  async resolveRelayUrl(chunkNumber, blob, signal) {
+    const cached = this.relayUrls.get(chunkNumber);
+    if (cached) {
+      return cached;
+    }
+    const fileUrl = await uploadBlobToRelay(
+      this.relayBaseUrl,
+      blob,
+      `${this.entry.file.name}.part${chunkNumber}`,
+      {
+        signal,
+        timeout: RELAY_REQUEST_TIMEOUT_MILLISECONDS,
+        onProgress: (loaded, total) => {
+          const ratio = total > 0 ? loaded / total : 0;
+          const size = Math.min(blob.size, blob.size * ratio);
+          this.task.inFlightBytes.set(chunkNumber, Math.round(size));
+        },
+      }
+    );
+    this.relayUrls.set(chunkNumber, fileUrl);
+    return fileUrl;
   }
 
   /**

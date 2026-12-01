@@ -121,7 +121,7 @@ async function requestData(path, options) {
   const controller = new AbortController();
   const timeoutId = window.setTimeout(
     () => controller.abort(),
-    REQUEST_TIMEOUT_MILLISECONDS
+    options.timeout || REQUEST_TIMEOUT_MILLISECONDS
   );
 
   let response;
@@ -312,11 +312,13 @@ export async function requestWithFallback(primary, fallback) {
  * @param {string} path 相对于 API 前缀的路径。
  * @param {FormData} formData 表单数据。
  * @param {Object} [parameters] 查询参数。
+ * @param {Object} [options] 额外 fetch 选项，例如超时时间。
  * @returns {Promise<*>} 业务数据。
  */
-export function postFormData(path, formData, parameters = {}) {
+export function postFormData(path, formData, parameters = {}, options = {}) {
   const query = buildQueryString(parameters);
   return requestData(`${path}${query}`, {
+    ...options,
     method: "POST",
     body: formData,
   });

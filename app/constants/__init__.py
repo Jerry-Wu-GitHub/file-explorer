@@ -9,10 +9,12 @@
 - :mod:`app.constants.server`：服务器运行相关常量。
 - :mod:`app.constants.filesystem`：文件系统业务相关常量。
 - :mod:`app.constants.upload`：分片上传相关常量。
+- :mod:`app.constants.relay`：传输中继相关常量。
 - :mod:`app.constants.frontend`：前端资源与主题相关常量。
 """
 
 from .frontend import *  # noqa: F401,F403
 from .filesystem import *  # noqa: F401,F403
+from .relay import *  # noqa: F401,F403
 from .server import *  # noqa: F401,F403
 from .upload import *  # noqa: F401,F403

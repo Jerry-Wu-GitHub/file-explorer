@@ -79,6 +79,9 @@ class ErrorCode(str, Enum):
     # 磁盘空间不足
     INSUFFICIENT_STORAGE = "INSUFFICIENT_STORAGE"
 
+    # 与传输中继服务交互失败
+    RELAY_ERROR = "RELAY_ERROR"
+
     # 服务端内部错误
     INTERNAL_ERROR = "INTERNAL_ERROR"
 

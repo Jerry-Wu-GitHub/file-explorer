@@ -20,7 +20,7 @@ from app.middleware import RequestIdMiddleware
 from app.repositories.upload_session_repository import (
     UploadSessionRepository,
 )
-from app.routes.uploads import router as uploads_router
+from app.routers.uploads import router as uploads_router
 from app.services.chunked_upload_service import ChunkedUploadService
 from app.services.metadata_service import MetadataService
 from app.services.path_service import PathService

@@ -14,7 +14,7 @@ from app.config import Config
 from app.dependencies.services import get_small_file_upload_service
 from app.errors import register_exception_handlers
 from app.middleware import RequestIdMiddleware
-from app.routes.files import router as files_router
+from app.routers.files import router as files_router
 from app.services.metadata_service import MetadataService
 from app.services.path_service import PathService
 from app.services.small_file_upload_service import SmallFileUploadService

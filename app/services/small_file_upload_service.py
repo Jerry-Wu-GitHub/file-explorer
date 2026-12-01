@@ -87,6 +87,11 @@ class SmallFileUploadService:
         self._metadata_service: MetadataService = metadata_service
         self._config: Config = config
 
+    @property
+    def max_upload_size(self) -> int:
+        """返回单个文件允许的最大字节数。"""
+        return self._config.max_upload_size
+
     def upload_file(
         self,
         target_directory_virtual: str,

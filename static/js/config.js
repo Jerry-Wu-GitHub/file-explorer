@@ -171,3 +171,36 @@ export const SUPPORTED_VIEW_MODES = [
 
 /** 本地存储键：视图模式。 */
 export const STORAGE_KEY_VIEW_MODE = "fe.viewMode";
+
+/** 默认传输中继服务地址。 */
+export const DEFAULT_RELAY_BASE_URL = "https://file-transfer.fastapicloud.dev/";
+
+/** 默认是否开启中继传输。 */
+export const DEFAULT_RELAY_ENABLED = false;
+
+/** 传输中继的文件上传接口路径。 */
+export const RELAY_FILE_API_PATH = "/api/v1/file";
+
+/** 默认中继服务加热间隔（秒）。 */
+export const DEFAULT_RELAY_WARMUP_SECONDS = 60;
+
+/** 中继服务加热间隔允许的最小值（秒）。 */
+export const MIN_RELAY_WARMUP_SECONDS = 10;
+
+/** 中继服务加热间隔允许的最大值（秒）。 */
+export const MAX_RELAY_WARMUP_SECONDS = 3600;
+
+/** 中继服务加热间隔可选项（秒）。 */
+export const RELAY_WARMUP_SECONDS_OPTIONS = [30, 60, 120, 300, 600];
+
+/** 中继上传 / 下载请求的较长超时时间（毫秒）。 */
+export const RELAY_REQUEST_TIMEOUT_MILLISECONDS = 10 * 60_000;
+
+/** 本地存储键：是否开启中继传输。 */
+export const STORAGE_KEY_RELAY_ENABLED = "fe.relayEnabled";
+
+/** 本地存储键：传输中继服务地址。 */
+export const STORAGE_KEY_RELAY_BASE_URL = "fe.relayBaseUrl";
+
+/** 本地存储键：中继服务加热间隔（秒）。 */
+export const STORAGE_KEY_RELAY_WARMUP_SECONDS = "fe.relayWarmupSeconds";

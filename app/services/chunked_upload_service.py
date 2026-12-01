@@ -103,6 +103,11 @@ class ChunkedUploadService:
         self._lock_manager: UploadLockManager = lock_manager
         self._config: Config = config
 
+    @property
+    def max_chunk_size(self) -> int:
+        """返回单个分片允许的最大字节数。"""
+        return self._config.max_chunk_size
+
     def initialize_upload(
         self,
         request: InitializeUploadRequest,

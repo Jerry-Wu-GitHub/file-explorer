@@ -8,6 +8,7 @@
  * 错误统一抛出 `ApiError`。
  */
 
+import { RELAY_REQUEST_TIMEOUT_MILLISECONDS } from "../config.js";
 import {
   buildDownloadUrl,
   deleteRequest,
@@ -220,18 +221,44 @@ export function copyEntry(source, destination, options = {}) {
  * 上传小文件到目标目录。
  *
  * @param {string} directoryPath 目标目录的沙箱虚拟路径。
- * @param {File|Blob} file 文件内容。
+ * @param {File|Blob} file 文件内容；使用 `fileUrl` 时可为 `null`。
  * @param {Object} [options] 可选参数。
  * @param {string} [options.filename] 文件名；未提供时使用 `file.name`。
  * @param {boolean} [options.overwrite] 目标已存在时是否覆盖。
+ * @param {string} [options.fileUrl] 传输中继提供的文件下载地址；
+ *     提供时由后端从中继下载内容，忽略 `file`。
  * @param {(loaded: number, total: number) => void} [options.onProgress]
  *     上传进度回调。
  * @param {AbortSignal} [options.signal] 中止信号。
  * @returns {Promise<Object>} 新文件的元数据。
  */
 export function uploadSmallFile(directoryPath, file, options = {}) {
-  const filename = options.filename ?? file.name ?? "upload.bin";
+  const filename = options.filename ?? file?.name ?? "upload.bin";
   const formData = new FormData();
+  if (options.fileUrl) {
+    formData.append("file_url", options.fileUrl);
+    formData.append("filename", filename);
+    formData.append("overwrite", String(options.overwrite ?? false));
+    if (options.onProgress || options.signal) {
+      return uploadFormDataWithProgress(
+        `${FILES_PATH}/upload`,
+        formData,
+        { path: directoryPath },
+        {
+          onProgress: options.onProgress,
+          signal: options.signal,
+          timeout: RELAY_REQUEST_TIMEOUT_MILLISECONDS,
+        }
+      );
+    }
+    return postFormData(
+      `${FILES_PATH}/upload`,
+      formData,
+      { path: directoryPath },
+      { timeout: RELAY_REQUEST_TIMEOUT_MILLISECONDS }
+    );
+  }
+
   formData.append("file", file, filename);
   formData.append("overwrite", String(options.overwrite ?? false));
   if (options.onProgress || options.signal) {

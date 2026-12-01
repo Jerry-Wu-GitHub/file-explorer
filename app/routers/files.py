@@ -7,26 +7,39 @@
 
 import logging
 from email.utils import formatdate
-from typing import Annotated
+from typing import Annotated, Optional
+from urllib.parse import unquote, urlsplit
 
-from fastapi import APIRouter, Body, Depends, File, Form, Query, Request, Response, UploadFile
+from fastapi import (
+    APIRouter,
+    Body,
+    Depends,
+    File,
+    Form,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+)
 from fastapi.responses import StreamingResponse
 from starlette import status
 
+from ..constants import (
+    RELAY_BASE_URL_QUERY_PARAM,
+    RELAY_CHUNK_SIZE_QUERY_PARAM,
+)
 from ..dependencies.services import (
     get_archive_service,
     get_content_service,
     get_file_service,
     get_modify_service,
+    get_relay_transfer_service,
     get_small_file_upload_service,
     get_write_service,
 )
-from ..services.archive_service import (
-    ArchiveService,
-    DEFAULT_ARCHIVE_FILENAME,
-    iter_archive_stream,
-)
+from ..errors import BusinessError, ErrorCode
 from ..errors.exceptions import (
+    HTTP_STATUS_BAD_GATEWAY,
     HTTP_STATUS_BAD_REQUEST,
     HTTP_STATUS_CONFLICT,
     HTTP_STATUS_CONTENT_TOO_LARGE,
@@ -46,15 +59,23 @@ from ..schemas.write import (
     CreateFileRequest,
     UpdateMetadataRequest,
 )
+from ..services.archive_service import (
+    DEFAULT_ARCHIVE_FILENAME,
+    ArchiveService,
+    iter_archive_stream,
+)
 from ..services.content_service import ContentService
 from ..services.file_service import FileService
 from ..services.modify_service import ModifyService
-from ..services.write_service import WriteService
+from ..services.relay_service import (
+    RelayTransferService,
+    download_relay_content_with_filename,
+)
 from ..services.small_file_upload_service import SmallFileUploadService
+from ..services.write_service import WriteService
 from ..utils.content_disposition import build_content_disposition
 from ..utils.file_stream import iter_file_range
 from ..utils.http_range import RangeStatus
-
 
 logger = logging.getLogger(__name__)
 
@@ -69,8 +90,15 @@ COMMON_ERROR_RESPONSES: dict[int | str, dict] = {
     HTTP_STATUS_NOT_FOUND: {"model": ErrorResponse},
     HTTP_STATUS_CONFLICT: {"model": ErrorResponse},
     HTTP_STATUS_UNPROCESSABLE_CONTENT: {"model": ErrorResponse},
+    HTTP_STATUS_BAD_GATEWAY: {"model": ErrorResponse},
     HTTP_STATUS_INTERNAL_SERVER_ERROR: {"model": ErrorResponse},
 }
+
+SSE_HEADERS: dict[str, str] = {
+    "Cache-Control": "no-cache",
+    "X-Accel-Buffering": "no",
+}
+"""中继 SSE 响应使用的额外响应头。"""
 
 
 CONTENT_ERROR_RESPONSES: dict[int | str, dict] = {
@@ -252,16 +280,66 @@ def download_content(
     follow_link: Annotated[
         bool, Query(alias="followLink", description="是否跟随符号链接")
     ] = True,
+    relay_base_url: Annotated[
+        Optional[str],
+        Query(
+            alias=RELAY_BASE_URL_QUERY_PARAM,
+            description="传输中继的 base URL；提供时以 SSE 分片流返回",
+        ),
+    ] = None,
+    chunk_size: Annotated[
+        Optional[int],
+        Query(
+            alias=RELAY_CHUNK_SIZE_QUERY_PARAM,
+            description="通过中继传输时使用的分片大小（字节）",
+        ),
+    ] = None,
+    relay_base_url_snake: Annotated[
+        Optional[str],
+        Query(alias="relay_base_url", include_in_schema=False),
+    ] = None,
+    chunk_size_snake: Annotated[
+        Optional[int],
+        Query(alias="chunk_size", include_in_schema=False),
+    ] = None,
     content_service: ContentService = Depends(get_content_service),
+    relay_transfer_service: RelayTransferService = Depends(
+        get_relay_transfer_service
+    ),
 ) -> Response:
     """下载文件内容。
 
     根据请求头中的 ``Range`` 字段决定返回完整内容还是部分内容。
+    当提供 ``relayBaseUrl`` 时，改为将文件分片上传到传输中继，并以
+    SSE 事件流返回每个分片的下载地址。
     """
     range_header = request.headers.get("Range")
-    descriptor = content_service.prepare_content(
-        path, follow_link=follow_link, range_header=range_header
+    effective_relay_base_url = relay_base_url or relay_base_url_snake
+    effective_chunk_size = (
+        chunk_size if chunk_size is not None else chunk_size_snake
     )
+    descriptor = content_service.prepare_content(
+        path,
+        follow_link=follow_link,
+        range_header=None if effective_relay_base_url else range_header,
+    )
+
+    relay_options = relay_transfer_service.resolve_options(
+        effective_relay_base_url, effective_chunk_size
+    )
+    if relay_options is not None:
+        base_url, resolved_chunk_size = relay_options
+        return StreamingResponse(
+            relay_transfer_service.stream_file(
+                descriptor.real_path,
+                descriptor.filename,
+                descriptor.file_size,
+                base_url,
+                resolved_chunk_size,
+            ),
+            media_type="text/event-stream",
+            headers=SSE_HEADERS,
+        )
 
     base_headers = {
         "Accept-Ranges": "bytes",
@@ -330,13 +408,54 @@ def download_zip(
     follow_link: Annotated[
         bool, Query(alias="followLink", description="是否跟随符号链接")
     ] = True,
+    relay_base_url: Annotated[
+        Optional[str],
+        Query(
+            alias=RELAY_BASE_URL_QUERY_PARAM,
+            description="传输中继的 base URL；提供时以 SSE 分片流返回",
+        ),
+    ] = None,
+    chunk_size: Annotated[
+        Optional[int],
+        Query(
+            alias=RELAY_CHUNK_SIZE_QUERY_PARAM,
+            description="通过中继传输时使用的分片大小（字节）",
+        ),
+    ] = None,
+    relay_base_url_snake: Annotated[
+        Optional[str],
+        Query(alias="relay_base_url", include_in_schema=False),
+    ] = None,
+    chunk_size_snake: Annotated[
+        Optional[int],
+        Query(alias="chunk_size", include_in_schema=False),
+    ] = None,
     archive_service: ArchiveService = Depends(get_archive_service),
+    relay_transfer_service: RelayTransferService = Depends(
+        get_relay_transfer_service
+    ),
 ) -> Response:
     """压缩打包下载。"""
     path_list = parse_comma_separated_paths(paths)
     plan = archive_service.prepare_archive(
         path_list, follow_link=follow_link
     )
+    relay_options = relay_transfer_service.resolve_options(
+        relay_base_url or relay_base_url_snake,
+        chunk_size if chunk_size is not None else chunk_size_snake,
+    )
+    if relay_options is not None:
+        base_url, resolved_chunk_size = relay_options
+        return StreamingResponse(
+            relay_transfer_service.stream_archive(
+                plan.entries,
+                plan.filename,
+                base_url,
+                resolved_chunk_size,
+            ),
+            media_type="text/event-stream",
+            headers=SSE_HEADERS,
+        )
     return StreamingResponse(
         iter_archive_stream(plan.entries),
         media_type="application/zip",
@@ -377,18 +496,28 @@ def parse_comma_separated_paths(raw: str) -> list[str]:
     summary="上传小文件",
     description=(
         "以 ``multipart/form-data`` 上传单个文件。``path`` 指定目标"
-        "目录，最终文件名取自表单中的 ``file`` 字段；``overwrite`` "
+        "目录；``file`` 与 ``file_url`` 至少提供一个，同时提供时优先"
+        "使用 ``file``，使用 ``file_url`` 时由服务端从传输中继下载"
+        "内容，并通过 ``filename`` 字段指定保存名。``overwrite`` "
         "控制同名文件是否允许覆盖。上传过程使用临时文件加原子重命名，"
         "避免读到半写文件。"
     ),
 )
-def upload_small_file(
+async def upload_small_file(
     path: Annotated[
         str, Query(description="目标目录的沙箱虚拟路径")
     ],
     file: Annotated[
-        UploadFile, File(description="要上传的文件内容")
-    ],
+        Optional[UploadFile], File(description="要上传的文件内容")
+    ] = None,
+    file_url: Annotated[
+        Optional[str],
+        Form(description="传输中继提供的文件下载地址"),
+    ] = None,
+    filename: Annotated[
+        Optional[str],
+        Form(description="使用 file_url 时保存的文件名"),
+    ] = None,
     overwrite: Annotated[
         bool, Form(description="同名文件是否允许覆盖")
     ] = False,
@@ -396,14 +525,61 @@ def upload_small_file(
         get_small_file_upload_service
     ),
 ) -> ApiResponse[FileSystemEntryMetadata]:
-    """上传小文件。"""
-    metadata = upload_service.upload_file(
-        target_directory_virtual=path,
-        filename=file.filename,
-        content=file.file,
-        overwrite=overwrite,
+    """上传小文件。
+
+    ``file`` 与 ``file_url`` 至少提供一个；同时提供时优先使用
+    ``file``。使用 ``file_url`` 时由服务端从传输中继下载内容。
+    """
+    if file is not None:
+        metadata = upload_service.upload_file(
+            target_directory_virtual=path,
+            filename=file.filename,
+            content=file.file,
+            overwrite=overwrite,
+        )
+        return ApiResponse[FileSystemEntryMetadata](data=metadata)
+
+    if not file_url:
+        raise BusinessError(
+            ErrorCode.VALIDATION_ERROR,
+            "file 与 file_url 至少提供一个",
+        )
+
+    buffer, remote_filename = await download_relay_content_with_filename(
+        file_url, upload_service.max_upload_size
     )
+    resolved_filename = (
+        filename
+        or remote_filename
+        or derive_filename_from_url(file_url)
+    )
+    try:
+        metadata = upload_service.upload_file(
+            target_directory_virtual=path,
+            filename=resolved_filename,
+            content=buffer,
+            overwrite=overwrite,
+        )
+    finally:
+        buffer.close()
     return ApiResponse[FileSystemEntryMetadata](data=metadata)
+
+
+def derive_filename_from_url(file_url: str) -> str:
+    """从下载 URL 中提取一个可用的默认文件名。
+
+    Args:
+        file_url: 文件下载地址。
+
+    Returns:
+        URL 路径最后一段；无法提取时返回 ``download.bin``。
+    """
+    try:
+        path = urlsplit(file_url).path
+    except ValueError:
+        return "download.bin"
+    name = unquote(path.rstrip("/").rsplit("/", 1)[-1]) if path else ""
+    return name or "download.bin"
 
 
 __all__ = ["router"]

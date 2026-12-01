@@ -13,6 +13,9 @@ import {
   DEFAULT_INITIAL_PATIENCE,
   DEFAULT_MAX_PATIENCE,
   DEFAULT_PAGE_SIZE,
+  DEFAULT_RELAY_BASE_URL,
+  DEFAULT_RELAY_ENABLED,
+  DEFAULT_RELAY_WARMUP_SECONDS,
   DEFAULT_SHOW_HIDDEN,
   DEFAULT_SORT,
   DEFAULT_THEME,
@@ -21,15 +24,20 @@ import {
   MAX_CHUNK_SIZE,
   MAX_PAGE_SIZE,
   MAX_PATIENCE,
+  MAX_RELAY_WARMUP_SECONDS,
   MIN_CHUNK_CONCURRENCY,
   MIN_CHUNK_SIZE,
   MIN_PATIENCE,
+  MIN_RELAY_WARMUP_SECONDS,
   STORAGE_KEY_ACCENT_COLOR,
   STORAGE_KEY_CHUNK_CONCURRENCY,
   STORAGE_KEY_CHUNK_SIZE,
   STORAGE_KEY_INITIAL_PATIENCE,
   STORAGE_KEY_MAX_PATIENCE,
   STORAGE_KEY_PAGE_SIZE,
+  STORAGE_KEY_RELAY_BASE_URL,
+  STORAGE_KEY_RELAY_ENABLED,
+  STORAGE_KEY_RELAY_WARMUP_SECONDS,
   STORAGE_KEY_SHOW_HIDDEN,
   STORAGE_KEY_SORT,
   STORAGE_KEY_THEME,
@@ -126,6 +134,51 @@ function normalizePageSize(value) {
  */
 function normalizeShowHidden(value) {
   return value === true || value === "true";
+}
+
+/**
+ * 将中继传输开关规范化为布尔值。
+ *
+ * @param {*} value 原始值。
+ * @returns {boolean} 是否开启。
+ */
+function normalizeRelayEnabled(value) {
+  return value === true || value === "true";
+}
+
+/**
+ * 将中继服务地址规范化为合法的 http(s) URL。
+ *
+ * @param {*} value 原始值。
+ * @returns {string} 规范化后的地址，始终以 `/` 结尾。
+ */
+function normalizeRelayBaseUrl(value) {
+  const raw = typeof value === "string" ? value.trim() : "";
+  const candidate = raw || DEFAULT_RELAY_BASE_URL;
+  try {
+    const url = new URL(candidate);
+    if (url.protocol !== "http:" && url.protocol !== "https:") {
+      return DEFAULT_RELAY_BASE_URL;
+    }
+    return url.href.endsWith("/") ? url.href : `${url.href}/`;
+  } catch (error) {
+    return DEFAULT_RELAY_BASE_URL;
+  }
+}
+
+/**
+ * 将中继加热间隔规范化为合法秒数。
+ *
+ * @param {*} value 原始值。
+ * @returns {number} 间隔秒数。
+ */
+function normalizeRelayWarmupSeconds(value) {
+  return normalizeNumber(
+    value,
+    MIN_RELAY_WARMUP_SECONDS,
+    MAX_RELAY_WARMUP_SECONDS,
+    DEFAULT_RELAY_WARMUP_SECONDS
+  );
 }
 
 /**
@@ -239,6 +292,21 @@ const SETTING_DEFINITIONS = {
     storageKey: STORAGE_KEY_MAX_PATIENCE,
     defaultValue: DEFAULT_MAX_PATIENCE,
     normalize: normalizeMaxPatience,
+  },
+  relayEnabled: {
+    storageKey: STORAGE_KEY_RELAY_ENABLED,
+    defaultValue: DEFAULT_RELAY_ENABLED,
+    normalize: normalizeRelayEnabled,
+  },
+  relayBaseUrl: {
+    storageKey: STORAGE_KEY_RELAY_BASE_URL,
+    defaultValue: DEFAULT_RELAY_BASE_URL,
+    normalize: normalizeRelayBaseUrl,
+  },
+  relayWarmupSeconds: {
+    storageKey: STORAGE_KEY_RELAY_WARMUP_SECONDS,
+    defaultValue: DEFAULT_RELAY_WARMUP_SECONDS,
+    normalize: normalizeRelayWarmupSeconds,
   },
 };
 

@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from app.config import Config
 from app.errors import register_exception_handlers
 from app.middleware import RequestIdMiddleware
-from app.routes.static import mount_static_files
+from app.routers.static import mount_static_files
 
 
 def create_config(static_directory: Path) -> Config:
@@ -33,7 +33,7 @@ def build_client() -> TestClient:
     """构造仅包含静态资源挂载的测试客户端。
 
     注意：本函数依赖调用方先通过 ``monkeypatch`` 替换
-    ``app.routes.static.get_config``，否则会挂载真实目录。
+    ``app.routers.static.get_config``，否则会挂载真实目录。
 
     Returns:
         测试客户端。
@@ -87,7 +87,7 @@ def client(
         测试客户端。
     """
     fake_get_config = partial(create_config, static_directory)
-    monkeypatch.setattr("app.routes.static.get_config", fake_get_config)
+    monkeypatch.setattr("app.routers.static.get_config", fake_get_config)
     return build_client()
 
 
@@ -151,7 +151,7 @@ def test_static_prefix_confined_to_mounted_directory(
     directory.mkdir()
 
     fake_get_config = partial(create_config, directory)
-    monkeypatch.setattr("app.routes.static.get_config", fake_get_config)
+    monkeypatch.setattr("app.routers.static.get_config", fake_get_config)
 
     client = build_client()
     response = client.get("/static/..%2Foutside.txt")
@@ -166,7 +166,7 @@ def test_static_not_mounted_when_directory_missing(
     """静态目录不存在时不挂载，访问返回 404。"""
     missing_directory = tmp_path / "does_not_exist"
     fake_get_config = partial(create_config, missing_directory)
-    monkeypatch.setattr("app.routes.static.get_config", fake_get_config)
+    monkeypatch.setattr("app.routers.static.get_config", fake_get_config)
 
     client = build_client()
     response = client.get("/static/css/theme.css")
