@@ -54,7 +54,7 @@ from .constants import (
 
 
 # 在模块首次导入时加载项目根目录下的 .env 文件。
-load_dotenv()
+load_dotenv(override=True)
 
 
 EnvValue = TypeVar("EnvValue")
